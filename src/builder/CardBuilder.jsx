@@ -35,7 +35,7 @@ import {
   ensureCardFonts,
 } from './renderCard.js';
 import { cardFileName, cardImagePath, makeEntry } from './deckFile.js';
-import { siteUrl } from './site.js';
+import { SITE_ORIGIN, siteUrl } from './site.js';
 import { readCardImage } from './importImage.js';
 import PublishDialog from './PublishDialog.jsx';
 import {
@@ -1683,7 +1683,7 @@ function CardBuilder() {
         <aside className="sidebar panel-left" aria-label="Drawing tools">
           {!narrow ? (
             <div className="sb-head">
-              <a className="workspace" href="/" aria-label="Card Forge, back to the site">
+              <a className="workspace" href={`${SITE_ORIGIN}/`} aria-label="Card Forge, back to the site">
                 <LogoMark size={20} />
                 <span className="brand">Card Forge</span>
               </a>
@@ -1786,7 +1786,7 @@ function CardBuilder() {
           </div>
 
           <div className="sb-foot b-title">
-            <a className="item back-link" href="/">
+            <a className="item back-link" href={`${SITE_ORIGIN}/`}>
               <ChevronLeftIcon size={16} />
               <span className="item-label">Back to site</span>
             </a>
@@ -1816,7 +1816,7 @@ function CardBuilder() {
         <div className="main">
           <div className="topbar">
             {narrow ? (
-              <a className="icon-btn back" href="/" aria-label="Back to the site" data-tip="Back to the site">
+              <a className="icon-btn back" href={`${SITE_ORIGIN}/`} aria-label="Back to the site" data-tip="Back to the site">
                 <ChevronLeftIcon size={16} />
               </a>
             ) : null}
