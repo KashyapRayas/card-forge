@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readJpegInfo } from '../src/builder/jpegInfo.js';
+import { readJpegInfo, stripJpegProfile } from '../src/builder/jpegInfo.js';
 import * as D from '../src/builder/deckFile.js';
 
 const FX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures') + '/';
@@ -17,6 +17,16 @@ ok('browser q=1 export is 4:4:4', () => assert.equal(readJpegInfo(fs.readFileSyn
 ok('browser q=0.95 export is caught as 4:2:0', () => assert.equal(readJpegInfo(fs.readFileSync(FX + 'q95.jpg')).sampling, '4:2:0'));
 ok('a PNG is rejected', () => assert.equal(readJpegInfo(fs.readFileSync(FX + 'card.png')).ok, false));
 ok('empty and truncated input are rejected', () => { assert.equal(readJpegInfo(new Uint8Array(0)).ok, false); assert.equal(readJpegInfo(fs.readFileSync(FX + 'cards/card1.jpg').subarray(0, 40)).ok, false); });
+
+// --- color profile: browsers tag exported JPEGs with sRGB, the deck's cards have none
+const tagged = fs.readFileSync(FX + 'q1-icc.jpg');
+const untagged = fs.readFileSync(FX + 'q1.jpg');
+ok('a JPEG with an embedded profile is detected', () => { assert.equal(readJpegInfo(tagged).hasProfile, true); assert.equal(readJpegInfo(untagged).hasProfile, false); });
+const stripped = stripJpegProfile(new Uint8Array(tagged));
+ok('stripping removes the profile and nothing else about the header', () => { const a = readJpegInfo(tagged); const b = readJpegInfo(stripped); assert.equal(b.hasProfile, false); assert.deepEqual([b.ok, b.width, b.height, b.sampling, b.progressive], [a.ok, a.width, a.height, a.sampling, a.progressive]); assert.ok(stripped.length < tagged.length); });
+ok('the image data after the headers is copied byte for byte', () => { const scan = (b) => { let i = 2; while (!(b[i] === 0xff && b[i + 1] === 0xda)) i += 2 + ((b[i + 2] << 8) | b[i + 3]); return Buffer.from(b.subarray(i)); }; assert.equal(Buffer.compare(scan(tagged), scan(stripped)), 0); });
+ok('a JPEG with no profile comes back as the same bytes', () => { const bytes = new Uint8Array(untagged); assert.equal(stripJpegProfile(bytes), bytes); });
+ok('input that is not a JPEG, or is cut short, is returned untouched', () => { const png = new Uint8Array(fs.readFileSync(FX + 'card.png')); assert.equal(stripJpegProfile(png), png); const cut = new Uint8Array(tagged).subarray(0, 300); assert.equal(stripJpegProfile(cut), cut); const empty = new Uint8Array(0); assert.equal(stripJpegProfile(empty), empty); });
 
 // --- deck file
 const text = fs.readFileSync(FX + 'cards.json', 'utf8');

@@ -14,6 +14,7 @@ import {
   toRoman,
 } from './cardModel.js';
 import { SITE_IMAGE } from './deckFile.js';
+import { stripJpegProfile } from './jpegInfo.js';
 import { loadCardFont } from './fonts.js';
 
 const FONT_STACK = 'Stara, "Helvetica Neue", Arial, sans-serif';
@@ -213,9 +214,25 @@ export function canvasToBlob(canvas, format = 'jpg') {
   const png = format === 'png';
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('Canvas export failed'));
+      async (blob) => {
+        if (!blob) {
+          reject(new Error('Canvas export failed'));
+          return;
+        }
+        if (png) {
+          resolve(blob);
+          return;
+        }
+        // Browsers tag exported JPEGs with an sRGB profile. The deck's cards have none, and a tagged
+        // card can render differently from untagged ones in some browsers, so it is taken off. The
+        // pixels are not touched.
+        try {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const plain = stripJpegProfile(bytes);
+          resolve(plain === bytes ? blob : new Blob([plain], { type: blob.type }));
+        } catch {
+          resolve(blob);
+        }
       },
       png ? 'image/png' : SITE_IMAGE.mime,
       png ? undefined : SITE_IMAGE.quality,
